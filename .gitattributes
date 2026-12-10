@@ -5,3 +5,4 @@
 *.png binary
 *.wpilog binary
 *.jar binary
+*.glb binary

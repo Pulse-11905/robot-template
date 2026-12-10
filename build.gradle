@@ -1,0 +1,243 @@
+plugins {
+    id "java"
+    id "edu.wpi.first.GradleRIO" version "2026.2.1"
+    id "com.peterabeles.gversion" version "1.10"
+    id "com.diffplug.spotless" version "6.12.0"
+}
+
+// Based on AdvantageKit's TalonFX swerve template (BSD, see AdvantageKit-License.md), plus the
+// course's parts: the world library for simulateJava, the setup check, and Spotless in CI.
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+def ROBOT_MAIN_CLASS = "frc.robot.Main"
+
+deploy {
+    targets {
+        roborio(getTargetTypeClass('RoboRIO')) {
+            team = project.frc.getTeamNumber()
+            debug = project.frc.getDebugOrDefault(false)
+
+            artifacts {
+                frcJava(getArtifactTypeClass('FRCJavaArtifact')) {
+                    jvmArgs.add("-XX:+UnlockExperimentalVMOptions")
+                    jvmArgs.add("-XX:GCTimeRatio=5")
+                    jvmArgs.add("-XX:+UseSerialGC")
+                    jvmArgs.add("-XX:MaxGCPauseMillis=50")
+                }
+                frcStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
+                    files = project.fileTree('src/main/deploy')
+                    directory = '/home/lvuser/deploy'
+                    deleteOldFiles = false
+                }
+            }
+        }
+    }
+}
+
+def deployArtifact = deploy.targets.roborio.artifacts.frcJava
+
+wpi.java.debugJni = false
+def includeDesktopSupport = true
+
+// AdvantageKit log replay watcher
+task(replayWatch, type: JavaExec) {
+    mainClass = "org.littletonrobotics.junction.ReplayWatch"
+    classpath = sourceSets.main.runtimeClasspath
+}
+
+// The course world: from a course checkout (settings.gradle) or the course's Maven repo.
+repositories {
+    if (!gradle.ext.courseWorldFromSource) {
+        def m = file('.github/workflows/grade.yml').exists() ?
+                (file('.github/workflows/grade.yml').text =~ /course-repo:\s*([\w.-]+)\/([\w.-]+)/) : null
+        if (m && m.find() && m.group(1) != 'COURSE_ORG') {
+            maven {
+                name = 'courseMaven'
+                url = "https://${m.group(1).toLowerCase()}.github.io/${m.group(2)}/maven"
+            }
+        }
+    }
+}
+
+dependencies {
+    annotationProcessor wpi.java.deps.wpilibAnnotations()
+    implementation wpi.java.deps.wpilib()
+    implementation wpi.java.vendor.java()
+
+    roborioDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.roborio)
+    roborioDebug wpi.java.vendor.jniDebug(wpi.platforms.roborio)
+
+    roborioRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.roborio)
+    roborioRelease wpi.java.vendor.jniRelease(wpi.platforms.roborio)
+
+    nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
+    nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)
+    simulationDebug wpi.sim.enableDebug()
+
+    nativeRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
+    nativeRelease wpi.java.vendor.jniRelease(wpi.platforms.desktop)
+    simulationRelease wpi.sim.enableRelease()
+
+    // The course simulator. In SIM mode CourseHooks starts it; on the robot it's never used.
+    implementation 'frccourse:world:1.0.0'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
+    annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+}
+
+// The sim GUI is off by default (AdvantageKit replay needs every HAL sim extension disabled).
+wpi.sim.addGui().defaultEnabled = false
+wpi.sim.addDriverstation()
+
+jar {
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    from sourceSets.main.allSource
+    manifest edu.wpi.first.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
+
+deployArtifact.jarTask = jar
+wpi.java.configureExecutableTasks(jar)
+wpi.java.configureTestTasks(test)
+
+tasks.withType(JavaCompile) {
+    options.compilerArgs.add '-XDstringConcat=inline'
+    options.encoding = 'UTF-8'
+}
+
+// BuildConstants (GitSHA, GitDirty, ... recorded as AdvantageKit metadata)
+project.compileJava.dependsOn(createVersionFile)
+gversion {
+    srcDir       = "src/main/java/"
+    classPackage = "frc.robot"
+    className    = "BuildConstants"
+    dateFormat   = "yyyy-MM-dd HH:mm:ss z"
+    timeZone     = "UTC"
+    indent       = "  "
+}
+
+// Chapter 0.1: folders with non-ASCII characters (e.g. Hebrew) break the Java launcher and the
+// native libraries on Windows. scripts/check-setup.ps1 (.sh) checks the same before you build.
+tasks.register('checkSetup') {
+    group = 'course'
+    description = 'Checks that the project, user and Gradle folders are plain ASCII paths.'
+    doLast {
+        def bad = [
+                'the project folder'        : projectDir.absolutePath,
+                'your user folder'          : System.getProperty('user.home'),
+                'GRADLE_USER_HOME'          : gradle.gradleUserHomeDir.absolutePath,
+        ].findAll { k, v -> v != null && !v.every { (it as char) < 128 } }
+        if (bad) {
+            def msg = "Your setup has a folder with non-ASCII letters (Hebrew, for example) in its path:\n" +
+                    bad.collect { k, v -> "  ${k}: ${v}" }.join('\n') +
+                    "\nJava and the robot's native libraries can't load from such a folder on Windows." +
+                    "\nFix: clone the project into an ASCII folder such as C:\\frc\\robot, and if your user" +
+                    "\nfolder isn't ASCII set the environment variable GRADLE_USER_HOME=C:\\frc\\gradle." +
+                    "\nThe course's chapter 0.1 page walks you through it."
+            if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
+                throw new GradleException(msg)
+            }
+            logger.warn(msg)
+        }
+    }
+}
+project.compileJava.dependsOn(checkSetup)
+
+// Spotless: formats your code when you build. In CI (the grader) it only checks, so a PR whose
+// formatting is off fails the build with a clear message: run ./gradlew spotlessApply and commit.
+if (System.getenv('CI')) {
+    project.compileJava.dependsOn(spotlessCheck)
+} else {
+    project.compileJava.dependsOn(spotlessApply)
+}
+spotless {
+    java {
+        target fileTree(".") {
+            include "src/**/*.java"
+            exclude "**/build/**", "**/build-*/**", "src/main/java/frc/robot/BuildConstants.java"
+        }
+        toggleOffOn()
+        googleJavaFormat()
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Run a chapter's public scenarios on your own computer, exactly like the grader on a push:
+//
+//     ./gradlew courseGrade -Pchapter=1.1            (results, graphs, logs in build/course/results)
+//     ./gradlew courseScenario -Pchapter=1.1 -Pscenario=deploy     (one scenario)
+//
+// It runs a second Gradle build of this project with the course's init script, from a course
+// checkout: -PcourseDir, COURSE_DIR, ./.course or ../course. If there is none, it clones the
+// course repo your grade workflow uses into ./.course (git ignores it). Given by the course.
+// ---------------------------------------------------------------------------------------------
+if (!gradle.startParameter.initScripts.any { it.name == 'course-init.gradle' }) {
+    def findCourse = {
+        def candidates = [findProperty('courseDir'), System.getenv('COURSE_DIR'), '.course', '../course']
+        for (c in candidates.findAll { it }) {
+            def f = new File(c.toString())
+            if (!f.isAbsolute()) {
+                f = new File(projectDir, c.toString())
+            }
+            if (new File(f, 'gradle/course-init.gradle').exists()) {
+                return f.canonicalFile
+            }
+        }
+        def wf = file('.github/workflows/grade.yml')
+        def m = wf.exists() ? (wf.text =~ /course-repo:\s*([\w.-]+\/[\w.-]+)\s*,\s*course-ref:\s*([\w.\/-]+)/) : null
+        if (!m || !m.find() || m.group(1).startsWith('COURSE_ORG')) {
+            throw new GradleException('No course checkout found. Clone the course repo next to this one ' +
+                    '(../course) or pass -PcourseDir=<path>.')
+        }
+        def dest = file('.course')
+        println "[course] cloning https://github.com/${m.group(1)} (${m.group(2)}) into .course"
+        def proc = ['git', 'clone', '--depth', '1', '--branch', m.group(2),
+                    "https://github.com/${m.group(1)}.git".toString(), dest.absolutePath].execute()
+        proc.waitForProcessOutput(System.out, System.err)
+        if (proc.exitValue() != 0) {
+            throw new GradleException('Cloning the course repo failed; see above.')
+        }
+        return dest
+    }
+    ['courseGrade', 'courseScenario'].each { name ->
+        tasks.register(name) { t ->
+            group = 'course'
+            description = "Runs the course grader's ${name} on this project (see build.gradle)."
+            doLast {
+                // A separate Gradle run with the course's init script (a nested GradleBuild can't
+                // include the course build). Same wrapper, same daemon pool; its own project cache.
+                def course = findCourse()
+                def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()
+                def cmd = [new File(projectDir, isWindows ? 'gradlew.bat' : 'gradlew').absolutePath,
+                           '-I', new File(course, 'gradle/course-init.gradle').absolutePath,
+                           '--project-cache-dir', file('build/course/gradle-cache').absolutePath, name]
+                if (!isWindows) {
+                    cmd = ['sh'] + cmd
+                }
+                def props = new LinkedHashMap(gradle.startParameter.projectProperties)
+                props.putIfAbsent('set', 'public')
+                props.each { k, v -> cmd << "-P${k}=${v}".toString() }
+                def proc = new ProcessBuilder(cmd).directory(projectDir).redirectErrorStream(true).start()
+                proc.inputStream.eachLine { println it }
+                if (proc.waitFor() != 0) {
+                    throw new GradleException("[course] ${name} failed; see above.")
+                }
+            }
+        }
+    }
+}

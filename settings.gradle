@@ -1,0 +1,61 @@
+import org.gradle.internal.os.OperatingSystem
+
+pluginManagement {
+    repositories {
+        mavenLocal()
+        gradlePluginPortal()
+        String frcYear = '2026'
+        File frcHome
+        if (OperatingSystem.current().isWindows()) {
+            String publicFolder = System.getenv('PUBLIC')
+            if (publicFolder == null) {
+                publicFolder = "C:/Users/Public"
+            }
+            def homeRoot = new File(publicFolder, "wpilib")
+            frcHome = new File(homeRoot, frcYear)
+        } else {
+            def userFolder = System.getProperty("user.home")
+            def homeRoot = new File(userFolder, "wpilib")
+            frcHome = new File(homeRoot, frcYear)
+        }
+        def frcHomeMaven = new File(frcHome, 'maven')
+        maven {
+            name = 'frcHome'
+            url = frcHomeMaven
+        }
+    }
+}
+
+Properties props = System.getProperties();
+props.setProperty("org.gradle.internal.native.headers.unresolved.dependencies.ignore", "true");
+
+// ---------------------------------------------------------------------------------------------
+// The course world (frccourse:world) for simulateJava. Given by the course: don't edit.
+//
+// Where it comes from, first match wins:
+//  1. Grading: the course's init script (course-init.gradle) includes the course build itself,
+//     so nothing is done here.
+//  2. A course checkout, built from source (composite build): -PcourseDir=<dir>, the COURSE_DIR
+//     environment variable, ./.course (where scripts/grade puts it, and where CI checks it out),
+//     or ../course.
+//  3. Otherwise build.gradle downloads it from the course's Maven repo on GitHub Pages.
+// ---------------------------------------------------------------------------------------------
+def graderActive = gradle.startParameter.initScripts.any { it.name == 'course-init.gradle' }
+def courseDir = null
+if (!graderActive) {
+    def candidates = [startParameter.projectProperties.get('courseDir'), System.getenv('COURSE_DIR'), '.course', '../course']
+    for (c in candidates.findAll { it }) {
+        def f = new File(c)
+        if (!f.isAbsolute()) {
+            f = new File(settingsDir, c)
+        }
+        if (new File(f, 'world/build.gradle').exists()) {
+            courseDir = f.canonicalFile
+            break
+        }
+    }
+    if (courseDir != null) {
+        includeBuild(courseDir)
+    }
+}
+gradle.ext.courseWorldFromSource = graderActive || courseDir != null
