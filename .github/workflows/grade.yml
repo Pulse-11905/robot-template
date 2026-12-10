@@ -1,12 +1,13 @@
-# Grades this chapter PR on every push (the course's shared grader). Don't edit: setup replaces
-# COURSE_ORG/COURSE_REPO, and the course pins the version with @v1.
+# Runs the course's grader on this chapter PR on every push. Don't edit: setup replaces
+# COURSE_ORG/COURSE_REPO, and the course pins the version with @v1. No secrets and a read-only
+# token: the course reads the result from here, checks it and posts your checklist and the
+# required check `course / grade`. A PR that changes this file isn't graded.
 name: grade
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
-permissions: {contents: write, pull-requests: write, issues: write, actions: read}
+permissions: {contents: read, pull-requests: read}
 jobs:
   grade:
     uses: COURSE_ORG/COURSE_REPO/.github/workflows/grade.yml@v1
     with: {course-repo: COURSE_ORG/COURSE_REPO, course-ref: v1}
-    secrets: inherit
