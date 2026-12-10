@@ -50,10 +50,13 @@ public class ModuleIOTalonFX implements ModuleIO {
   private final TalonFX turnTalon;
   private final CANcoder cancoder;
 
-  // Voltage control requests
-  private final VoltageOut voltageRequest = new VoltageOut(0);
-  private final PositionVoltage positionVoltageRequest = new PositionVoltage(0.0);
-  private final VelocityVoltage velocityVoltageRequest = new VelocityVoltage(0.0);
+  // Voltage control requests. EnableFOC defaults to true, a Phoenix Pro feature (the simulator
+  // grants Pro for free): the course drives without it, so the sim matches an unlicensed robot.
+  private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(false);
+  private final PositionVoltage positionVoltageRequest =
+      new PositionVoltage(0.0).withEnableFOC(false);
+  private final VelocityVoltage velocityVoltageRequest =
+      new VelocityVoltage(0.0).withEnableFOC(false);
 
   // Timestamp inputs from Phoenix thread
   private final Queue<Double> timestampQueue;
