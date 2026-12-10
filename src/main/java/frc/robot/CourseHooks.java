@@ -1,14 +1,14 @@
 package frc.robot;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
-import edu.wpi.first.wpilibj.RobotBase;
 import frccourse.world.SimulateJava;
 import frccourse.world.TruthSink;
 import frccourse.world.World;
 import java.util.Optional;
 import java.util.function.IntFunction;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
 
 /**
  * The only course code in your robot project. Given by the course: don't edit it (the grader reads

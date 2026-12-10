@@ -1,6 +1,6 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj.RobotBase;
+import org.wpilib.framework.RobotBase;
 
 /** Don't add anything here. The course grader constructs {@link Robot} itself. */
 public final class Main {

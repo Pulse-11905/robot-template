@@ -1,6 +1,6 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
+import org.wpilib.command2.button.CommandXboxController;
 
 /**
  * The course robot's mechanisms that chapters hand you, bound to the course controller layout.

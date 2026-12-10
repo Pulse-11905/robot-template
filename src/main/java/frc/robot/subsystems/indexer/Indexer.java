@@ -1,7 +1,8 @@
 package frc.robot.subsystems.indexer;
 
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.hardware.TalonFX;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.command2.SubsystemBase;
 
 /**
  * The indexer: one roller that moves a ball from the intake to the shooter.
@@ -10,5 +11,5 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
  * and bind it in {@link frc.robot.RobotContainer}.
  */
 public class Indexer extends SubsystemBase {
-  private final TalonFX motor = new TalonFX(IndexerConstants.MOTOR_ID);
+  private final TalonFX motor = new TalonFX(IndexerConstants.MOTOR_ID, new CANBus());
 }
