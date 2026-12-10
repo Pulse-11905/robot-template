@@ -131,23 +131,33 @@ gversion {
     indent       = "  "
 }
 
-// Chapter 0.1: folders with non-ASCII characters (e.g. Hebrew) break the Java launcher and the
-// native libraries on Windows. scripts/check-setup.ps1 (.sh) checks the same before you build.
+// Chapter 0.1: on Windows, a folder with non-ASCII letters (Hebrew, for example) in its path
+// breaks the Java launcher and the native libraries, so the project folder and Gradle's folder
+// (GRADLE_USER_HOME) must be plain ASCII. Your Windows user folder itself may be anything: once
+// GRADLE_USER_HOME is on an ASCII path, nothing the build or the simulator loads lives under it
+// (WPILib's own files are in C:/Users/Public; checked on WPILib 2027 with the build, the tests and
+// the simulator running with a Hebrew TEMP folder). scripts/check-setup.ps1 (.sh) check the same.
 tasks.register('checkSetup') {
     group = 'course'
-    description = 'Checks that the project, user and Gradle folders are plain ASCII paths.'
+    description = "Checks that the project folder and Gradle's folder are plain ASCII paths."
     doLast {
-        def bad = [
-                'the project folder'        : projectDir.absolutePath,
-                'your user folder'          : System.getProperty('user.home'),
-                'GRADLE_USER_HOME'          : gradle.gradleUserHomeDir.absolutePath,
-        ].findAll { k, v -> v != null && !v.every { (it as char) < 128 } }
-        if (bad) {
-            def msg = "Your setup has a folder with non-ASCII letters (Hebrew, for example) in its path:\n" +
-                    bad.collect { k, v -> "  ${k}: ${v}" }.join('\n') +
-                    "\nJava and the robot's native libraries can't load from such a folder on Windows." +
-                    "\nFix: clone the project into an ASCII folder such as C:\\frc\\robot, and if your user" +
-                    "\nfolder isn't ASCII set the environment variable GRADLE_USER_HOME=C:\\frc\\gradle." +
+        def ascii = { String v -> v.every { (it as char) < 128 } }
+        def problems = []
+        if (!ascii(projectDir.absolutePath)) {
+            problems << ("the project folder has non-ASCII letters: ${projectDir.absolutePath}\n" +
+                    "  Fix: clone (or move) the project into a plain folder such as C:\\frc\\robot.")
+        }
+        def gradleHome = gradle.gradleUserHomeDir.absolutePath
+        if (!ascii(gradleHome)) {
+            def why = System.getenv('GRADLE_USER_HOME') ? 'GRADLE_USER_HOME points there' :
+                    "it's Gradle's default inside your user folder, because GRADLE_USER_HOME isn't set"
+            problems << ("Gradle's folder has non-ASCII letters: ${gradleHome} (${why})\n" +
+                    "  Fix: set the environment variable GRADLE_USER_HOME to C:\\frc\\gradle (Start ->\n" +
+                    "  'Edit environment variables for your account' -> New), then close and reopen VS\n" +
+                    "  Code and every terminal. Your user folder itself can stay as it is.")
+        }
+        if (problems) {
+            def msg = "Your setup has a folder Java can't use on Windows:\n- " + problems.join('\n- ') +
                     "\nThe course's chapter 0.1 page walks you through it."
             if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
                 throw new GradleException(msg)
