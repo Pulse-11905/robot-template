@@ -1,0 +1,20 @@
+# On merge: the next chapter's materials, the chapter summary and a peer reviewer; plus AI advice
+# on the proof and on peer reviews. Don't edit: setup replaces COURSE_ORG/COURSE_REPO.
+name: next-chapter
+on:
+  pull_request:
+    types: [closed, edited]
+  pull_request_review:
+    types: [submitted]
+permissions: {contents: read, pull-requests: write, issues: write}
+jobs:
+  materials:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged
+    uses: COURSE_ORG/COURSE_REPO/.github/workflows/materials.yml@v1
+    with: {course-repo: COURSE_ORG/COURSE_REPO, course-ref: v1}
+    secrets: inherit
+  review:
+    if: github.event.pull_request.merged || github.event_name == 'pull_request_review'
+    uses: COURSE_ORG/COURSE_REPO/.github/workflows/review.yml@v1
+    with: {course-repo: COURSE_ORG/COURSE_REPO, course-ref: v1}
+    secrets: inherit

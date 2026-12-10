@@ -1,0 +1,4 @@
+# Your course settings. The grader reads this file. (setup_student fills it in for you.)
+name: "Your Name"   # shown on the mentor page
+language: en        # en | he: the language of the grader's comments and hints
+pro: false          # true unlocks the optional Phoenix Pro chapter after 1.4

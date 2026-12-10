@@ -1,0 +1,13 @@
+# Checks a milestone log from the real robot ("Robot run" issue form) and adds the on-robot mark.
+# Don't edit: setup replaces COURSE_ORG/COURSE_REPO.
+name: robot-run
+on:
+  issues:
+    types: [opened, edited]
+permissions: {contents: read, issues: write}
+jobs:
+  robot-run:
+    if: contains(github.event.issue.labels.*.name, 'robot-run')
+    uses: COURSE_ORG/COURSE_REPO/.github/workflows/robot-run.yml@v1
+    with: {course-repo: COURSE_ORG/COURSE_REPO, course-ref: v1}
+    secrets: inherit

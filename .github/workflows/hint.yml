@@ -1,0 +1,13 @@
+# Answers "/hint <task>" (and "/event-start" in chapter 5.3) on your PR. Don't edit: setup
+# replaces COURSE_ORG/COURSE_REPO.
+name: hint
+on:
+  issue_comment:
+    types: [created]
+permissions: {contents: read, pull-requests: write, issues: write, actions: write}
+jobs:
+  hint:
+    if: github.event.issue.pull_request && (contains(github.event.comment.body, '/hint') || contains(github.event.comment.body, '/event-start'))
+    uses: COURSE_ORG/COURSE_REPO/.github/workflows/hint.yml@v1
+    with: {course-repo: COURSE_ORG/COURSE_REPO, course-ref: v1}
+    secrets: inherit

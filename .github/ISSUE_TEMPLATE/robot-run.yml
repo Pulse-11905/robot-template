@@ -1,0 +1,44 @@
+# The "Robot run" issue form (plan 07 Milestones). Optional, never blocks; a pass earns on-robot:<milestone>.
+# Hebrew lines are a machine draft and need a human check.
+name: Robot run
+description: Upload a milestone self-test log from the real robot (optional) / העלאת לוג בדיקה עצמית מהרובוט (רשות)
+title: "Robot run: M1"
+labels: [robot-run]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        1. Deploy the code from `main` (no uncommitted changes) and run the milestone's self-test on the robot.
+        2. Zip the `.wpilog` from the robot and drag the `.zip` into the "Log (zipped)" box below.
+        3. Submit. The check takes a few minutes and comments here.
+
+        <div dir="rtl">
+
+        1. עשו deploy לקוד מ־`main` (בלי שינויים שלא נשמרו בקומיט) והריצו את הבדיקה העצמית של אבן הדרך על הרובוט.
+        2. כווצו את קובץ ה־`.wpilog` מהרובוט וגררו את ה־`.zip` לתיבה "Log (zipped)" למטה.
+        3. שלחו. הבדיקה לוקחת כמה דקות ומגיבה כאן.
+
+        </div>
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Milestone
+      description: Which milestone's self-test is this? / של איזו אבן דרך הבדיקה?
+      options: [M1, M2, M3, M4]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (zipped)
+      description: Drag the .zip with the .wpilog here / גררו לכאן את ה־.zip עם ה־.wpilog
+      placeholder: "[log.zip](https://github.com/user-attachments/files/...)"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything odd on the robot? (optional) / משהו מוזר ברובוט? (רשות)
+    validations:
+      required: false
