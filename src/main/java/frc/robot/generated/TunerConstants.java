@@ -43,8 +43,10 @@ public class TunerConstants {
           .withStaticFeedforwardSign(StaticFeedforwardSignValue.UseClosedLoopSign);
   // When using closed-loop control, the drive motor uses the control
   // output type specified by SwerveModuleConstants.DriveMotorClosedLoopOutput
+  // Course robot: ModuleIOTalonFX sets SensorToMechanismRatio, so these are volts per WHEEL rot/s.
+  // kV is the catalog estimate (12 V / free speed); chapter 3.3 measures the real kS/kV/kA.
   private static final Slot0Configs driveGains =
-      new Slot0Configs().withKP(0.1).withKI(0).withKD(0).withKS(0).withKV(0.124);
+      new Slot0Configs().withKP(0.2).withKI(0).withKD(0).withKS(0).withKV(0.81);
 
   // The closed-loop output type to use for the steer motors;
   // This affects the PID/FF gains for the steer motors

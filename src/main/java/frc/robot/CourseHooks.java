@@ -1,10 +1,12 @@
 package frc.robot;
 
+import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.wpilibj.RobotBase;
 import frccourse.world.SimulateJava;
 import frccourse.world.TruthSink;
 import frccourse.world.World;
+import java.util.Optional;
 import java.util.function.IntFunction;
 import org.littletonrobotics.junction.Logger;
 
@@ -47,6 +49,20 @@ public final class CourseHooks {
     if (RobotBase.isSimulation() && Constants.currentMode == Constants.Mode.SIM && !isGraded()) {
       SimulateJava.startIfSimulating();
     }
+  }
+
+  /**
+   * SIM only: where the course world placed the robot (the scenario's intended start pose), so
+   * odometry can start there instead of at the field's corner. Empty on a real robot, in REPLAY,
+   * and before the world exists. Graded "noisy start" scenarios place the robot off this pose on
+   * purpose: the robot only ever learns the intended one.
+   */
+  public static Optional<Pose2d> simStartPose() {
+    World w = World.current();
+    if (!RobotBase.isSimulation() || Constants.currentMode != Constants.Mode.SIM || w == null) {
+      return Optional.empty();
+    }
+    return Optional.of(w.nominalStartPose());
   }
 
   /** Called from {@code simulationPeriodic()}: log the world's truth (World/... keys). */

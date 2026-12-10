@@ -32,6 +32,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.Constants;
 import frc.robot.Constants.Mode;
+import frc.robot.CourseHooks;
 import frc.robot.generated.TunerConstants;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -69,6 +70,7 @@ public class Drive extends SubsystemBase {
       };
   private SwerveDrivePoseEstimator poseEstimator =
       new SwerveDrivePoseEstimator(kinematics, rawGyroRotation, lastModulePositions, Pose2d.kZero);
+  private boolean simStartPoseSet = false;
 
   public Drive(
       GyroIO gyroIO,
@@ -153,6 +155,16 @@ public class Drive extends SubsystemBase {
 
       // Apply update
       poseEstimator.updateWithTime(sampleTimestamps[i], rawGyroRotation, modulePositions);
+    }
+
+    // Course (SIM): start odometry where the course world placed the robot, once it exists
+    if (!simStartPoseSet && Constants.currentMode == Mode.SIM) {
+      CourseHooks.simStartPose()
+          .ifPresent(
+              pose -> {
+                setPose(pose);
+                simStartPoseSet = true;
+              });
     }
 
     // Update gyro alert
