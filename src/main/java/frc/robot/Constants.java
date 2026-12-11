@@ -3,7 +3,7 @@ package frc.robot;
 import org.wpilib.framework.RobotBase;
 
 /**
- * The runtime mode AdvantageKit uses. On a roboRIO it is always REAL. In simulation it is {@link
+ * The runtime mode AdvantageKit uses. On a SystemCore it is always REAL. In simulation it is {@link
  * #simMode}: SIM (the course world moves the robot) or REPLAY (re-run a log through your code).
  */
 public final class Constants {

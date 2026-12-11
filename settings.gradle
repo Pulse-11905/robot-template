@@ -44,8 +44,7 @@ props.setProperty("org.gradle.internal.native.headers.unresolved.dependencies.ig
 //  1. Grading: the course's init script (course-init.gradle) includes the course build itself,
 //     so nothing is done here.
 //  2. A course checkout, built from source (composite build): -PcourseDir=<dir>, the COURSE_DIR
-//     environment variable, ./.course (where scripts/grade puts it, and where CI checks it out),
-//     or ../course.
+//     environment variable, ./.course (where CI checks it out), or ../course.
 //  3. Otherwise build.gradle downloads it from the course's Maven repo on GitHub Pages.
 // ---------------------------------------------------------------------------------------------
 def graderActive = gradle.startParameter.initScripts.any { it.name == 'course-init.gradle' }

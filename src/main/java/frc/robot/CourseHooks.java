@@ -15,8 +15,8 @@ import org.wpilib.math.geometry.Pose3d;
  * its fields by name). On a real robot every hook does nothing.
  *
  * <ul>
- *   <li>In SIM mode ({@code ./gradlew simulateJava}) it starts the course world, so the course
- *       robot's mechanisms move when your code drives them, and logs the world's truth under {@code
+ *   <li>In SIM mode ({@code ./gradlew run}) it starts the course world, so the course robot's
+ *       mechanisms move when your code drives them, and logs the world's truth under {@code
  *       World/...} so AdvantageScope shows it next to your own data.
  *   <li>When the grader runs a scenario, it sets {@link #loopHook} (loop stalls, counting) and, for
  *       stepped scenarios, {@link #motorIOFactory}.
