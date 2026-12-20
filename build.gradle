@@ -55,7 +55,7 @@ repositories {
     if (!gradle.ext.courseWorldFromSource) {
         def m = file('.github/workflows/grade.yml').exists() ?
                 (file('.github/workflows/grade.yml').text =~ /course-repo:\s*([\w.-]+)\/([\w.-]+)/) : null
-        if (m && m.find() && m.group(1) != 'COURSE_ORG') {
+        if (m != null && m.find() && m.group(1) != 'COURSE_ORG') {
             maven {
                 name = 'courseMaven'
                 url = "https://${m.group(1).toLowerCase()}.github.io/${m.group(2)}/maven"
@@ -85,13 +85,20 @@ dependencies {
 
     // The course simulator. In SIM mode CourseHooks starts it; on the robot it's never used.
     // It carries its own build of maple-sim (WPILib 2027), so there's no maple-sim vendordep.
-    implementation 'frccourse:world:1.0.0'
+    // Marked changing so updated world jars published to courseMaven reach student laptops.
+    implementation('frccourse:world:1.0.0') {
+        changing = true
+    }
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
     annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+}
+
+configurations.all {
+    resolutionStrategy.cacheChangingModulesFor 12, 'hours'
 }
 
 test {
@@ -192,8 +199,8 @@ spotless {
 // ---------------------------------------------------------------------------------------------
 // Run a chapter's public scenarios on your own computer, exactly like the grader on a push:
 //
-//     ./gradlew courseGrade -Pchapter=1.1            (results, graphs, logs in build/course/results)
-//     ./gradlew courseScenario -Pchapter=1.1 -Pscenario=deploy     (one scenario)
+//     .\gradlew.bat courseGrade "-Pchapter=0.1"                    (Windows PowerShell; results, graphs, logs in build/course/results)
+//     .\gradlew.bat courseScenario "-Pchapter=1.1" -Pscenario=deploy  (one scenario; on macOS/Linux use ./gradlew)
 //
 // It runs a second Gradle build of this project with the course's init script, from a course
 // checkout: -PcourseDir, COURSE_DIR, ./.course or ../course. If there is none, it clones the
@@ -201,6 +208,11 @@ spotless {
 // ---------------------------------------------------------------------------------------------
 if (!gradle.startParameter.initScripts.any { it.name == 'course-init.gradle' }) {
     def findCourse = {
+        def parseGradeWorkflow = {
+            def wf = file('.github/workflows/grade.yml')
+            def m = wf.exists() ? (wf.text =~ /course-repo:\s*([\w.-]+\/[\w.-]+)\s*,\s*course-ref:\s*([\w.\/-]+)/) : null
+            (m != null && m.find() && !m.group(1).startsWith('COURSE_ORG')) ? [repo: m.group(1), ref: m.group(2)] : null
+        }
         def candidates = [findProperty('courseDir'), System.getenv('COURSE_DIR'), '.course', '../course']
         for (c in candidates.findAll { it }) {
             def f = new File(c.toString())
@@ -208,19 +220,51 @@ if (!gradle.startParameter.initScripts.any { it.name == 'course-init.gradle' }) 
                 f = new File(projectDir, c.toString())
             }
             if (new File(f, 'gradle/course-init.gradle').exists()) {
+                // Keep the auto-cloned ./.course cache up to date with the course ref (offline-safe).
+                if (c.toString() == '.course' && !gradle.startParameter.offline) {
+                    def info = parseGradeWorkflow()
+                    if (info != null) {
+                        def runQuiet = { List<String> args, long secs ->
+                            def p = new ProcessBuilder(args)
+                                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                                    .start()
+                            if (!p.waitFor(secs, java.util.concurrent.TimeUnit.SECONDS)) {
+                                p.destroyForcibly()
+                                return false
+                            }
+                            return p.exitValue() == 0
+                        }
+                        try {
+                            def ok = runQuiet(['git', '-C', f.absolutePath, 'fetch', '--depth', '1', '--force',
+                                    'origin', "+refs/tags/${info.ref}:refs/tags/${info.ref}".toString()], 15)
+                            if (!ok) {
+                                // Ref may be a branch instead of a tag
+                                ok = runQuiet(['git', '-C', f.absolutePath, 'fetch', '--depth', '1',
+                                        'origin', info.ref.toString()], 15)
+                            }
+                            if (ok) {
+                                runQuiet(['git', '-C', f.absolutePath, 'checkout', '--quiet', '--force', 'FETCH_HEAD'], 10)
+                            } else {
+                                println "[course] couldn't refresh .course (offline?); using cached copy"
+                            }
+                        } catch (Exception ignored) {
+                            println "[course] couldn't refresh .course; using cached copy"
+                        }
+                    }
+                }
                 return f.canonicalFile
             }
         }
-        def wf = file('.github/workflows/grade.yml')
-        def m = wf.exists() ? (wf.text =~ /course-repo:\s*([\w.-]+\/[\w.-]+)\s*,\s*course-ref:\s*([\w.\/-]+)/) : null
-        if (!m || !m.find() || m.group(1).startsWith('COURSE_ORG')) {
+        def info = parseGradeWorkflow()
+        if (info == null) {
             throw new GradleException('No course checkout found. Clone the course repo next to this one ' +
                     '(../course) or pass -PcourseDir=<path>.')
         }
         def dest = file('.course')
-        println "[course] cloning https://github.com/${m.group(1)} (${m.group(2)}) into .course"
-        def proc = ['git', 'clone', '--depth', '1', '--branch', m.group(2),
-                    "https://github.com/${m.group(1)}.git".toString(), dest.absolutePath].execute()
+        println "[course] cloning https://github.com/${info.repo} (${info.ref}) into .course"
+        def proc = ['git', 'clone', '--depth', '1', '--branch', info.ref,
+                    "https://github.com/${info.repo}.git".toString(), dest.absolutePath].execute()
         proc.waitForProcessOutput(System.out, System.err)
         if (proc.exitValue() != 0) {
             throw new GradleException('Cloning the course repo failed; see above.')

@@ -21,7 +21,7 @@ echo Installed the course robot model in:
 echo   %TARGET%
 echo.
 echo Close AdvantageScope completely and open it again, then pick "Course Bot" as the robot
-echo in a 3D Field tab. Components: World/ComponentPoses.
+echo in a 3D Field tab. Pose: RealOutputs/World/RobotPose3d, components: RealOutputs/World/ComponentPoses.
 call :pause_if_double_clicked
 exit /b 0
 
@@ -30,5 +30,12 @@ call :pause_if_double_clicked
 exit /b 1
 
 :pause_if_double_clicked
-echo %cmdcmdline% | "%SystemRoot%\System32\find.exe" /i "%~nx0" >nul && pause
+rem Explorer launches .cmd files as: cmd.exe /c ""C:\path\script.cmd" " (with a trailing space
+rem before the closing quote). PowerShell invokes cmd.exe /c ""C:\path\script.cmd"" (no trailing
+rem space), and interactive cmd has no /c. Pause only when genuinely double-clicked from Explorer.
+setlocal enabledelayedexpansion
+set "CMD=!cmdcmdline:"='!"
+set "EXPECTED=!comspec! /c ''%~f0' '"
+if /i "!CMD!"=="!EXPECTED!" pause
+endlocal
 exit /b 0
