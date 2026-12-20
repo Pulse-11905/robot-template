@@ -7,8 +7,9 @@ import org.wpilib.command2.SubsystemBase;
 /**
  * The indexer: one roller that moves a ball from the intake to the shooter.
  *
- * <p>Chapter 0.1: make this a subsystem with {@code run()} and {@code stop()} command factories,
- * and bind it in {@link frc.robot.RobotContainer}.
+ * <p>Chapter 0.1: make this a subsystem with a {@code run()} command factory (starts the roller
+ * while scheduled and stops it when the command ends), and bind it in {@link
+ * frc.robot.RobotContainer}.
  */
 public class Indexer extends SubsystemBase {
   private final TalonFX motor = new TalonFX(IndexerConstants.MOTOR_ID, new CANBus());
